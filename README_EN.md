@@ -26,7 +26,7 @@ sub-agents (e.g. Claude Code).
 
 ## Install (DSH plugin)
 
-Standard DSH bundle shape (the repo root is the plugin package — installable from npm, or from GitHub with one command). Current version `0.4.2`, npm package name `dsh-deepseek-monitor-moyuer233`.
+Standard DSH bundle shape (the repo root is the plugin package — installable from npm, or from GitHub with one command). Current version `0.4.3`, npm package name `dsh-deepseek-monitor-moyuer233`.
 
 ```bash
 # Install from npm (recommended)
@@ -204,6 +204,11 @@ full input price, `cache_read_input_tokens` at the cache-hit price.
 - The platform's internal endpoints are not a public contract and may change
 
 ## Changelog
+
+### 0.4.3
+
+- **Top-up now prefers DSH's built-in entry**: with DSH Desktop and a signed-in DSH account, both the header's "Top up" button and the low-balance popup's "Top up" button open the native top-up page inside the DSH window by default (with a back bar and an immediate balance refresh on return); in a plain browser, when signed out of a DSH account, or when the native page fails to open, they fall back to the original browser top-up entry
+- This release is published on GitHub only; npm has not been updated yet
 
 ### 0.4.2
 
