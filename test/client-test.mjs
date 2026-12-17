@@ -186,6 +186,182 @@ eq("余额合计：无赠送", parts({ balance: 30, bonusBalance: 0 }), { total:
 eq("余额合计：缺字段按 0", parts({}), { total: 0, bonus: 0 });
 eq("余额合计：字符串金额可累加", parts({ balance: "12.5", bonusBalance: "2.5" }), { total: 15, bonus: 2.5 });
 
+// ── 充值入口：DSH 内原生优先，失败或不可用时回退浏览器 ─────────────────────
+const chooseTopUp = mod.__chooseTopUpEntry;
+const startNativeTopUp = mod.__openNativeTopUp;
+const settle = () => new Promise((resolve) => setImmediate(resolve));
+const openedInBrowser = [];
+fakeWindow.open = (...args) => {
+  openedInBrowser.push(args);
+  return {};
+};
+let nativeRequested = 0;
+eq(
+  "充值路由：有 DSH 原生桥时默认走应用内原生页",
+  chooseTopUp({ dshPlatform: { open() {}, close() {} } }, () => nativeRequested++),
+  "native"
+);
+eq("…原生路由不提前打开浏览器", [nativeRequested, openedInBrowser.length], [1, 0]);
+eq("充值路由：普通浏览器（无原生桥）直接走浏览器", chooseTopUp(fakeWindow, () => nativeRequested++), "browser");
+eq(
+  "…浏览器入口与原地址/参数一致",
+  openedInBrowser,
+  [["https://platform.deepseek.com/top_up", "_blank", "noopener,noreferrer"]]
+);
+eq(
+  "充值路由：原生桥不完整（缺 close）视为不可用，走浏览器",
+  chooseTopUp({ dshPlatform: { open() {} } }, () => nativeRequested++),
+  "browser"
+);
+eq("…没有触发原生回调，浏览器再开一次", [nativeRequested, openedInBrowser.length], [1, 2]);
+
+const viewport = { getBoundingClientRect: () => ({ x: 10.25, y: 48.5, width: 800, height: 600 }) };
+const previousResizeObserver = fakeWindow.ResizeObserver;
+let roCallback = null;
+let observedTarget = null;
+let disconnected = 0;
+fakeWindow.ResizeObserver = class {
+  constructor(callback) {
+    roCallback = callback;
+  }
+  observe(target) {
+    observedTarget = target;
+  }
+  disconnect() {
+    disconnected++;
+  }
+};
+let openedArgs = [];
+let syncedBounds = [];
+let closedCount = 0;
+const bridgeOK = {
+  open(page, bounds) {
+    openedArgs.push([page, bounds]);
+    return Promise.resolve();
+  },
+  setBounds(bounds) {
+    syncedBounds.push(bounds);
+    return Promise.resolve();
+  },
+  close() {
+    closedCount++;
+    return Promise.resolve();
+  }
+};
+let events = [];
+const sessionOK = startNativeTopUp(
+  bridgeOK,
+  viewport,
+  () => events.push("ready"),
+  () => events.push("failed")
+);
+eq("原生充值：固定请求 top-up 页并使用视口边界", openedArgs, [
+  ["top-up", { x: 10.25, y: 48.5, width: 800, height: 600 }]
+]);
+eq("原生充值：ResizeObserver 只监听传入的视口", observedTarget, viewport);
+await settle();
+eq("原生充值：open 成功通知 ready，不触发浏览器回退", events, ["ready"]);
+roCallback();
+await settle();
+eq("原生充值：视口变化同步新边界", syncedBounds, [{ x: 10.25, y: 48.5, width: 800, height: 600 }]);
+sessionOK.dispose();
+sessionOK.dispose();
+eq("原生充值：退出只销毁一次并停止监听", [closedCount, disconnected], [1, 1]);
+
+events = [];
+closedCount = 0;
+const sessionReject = startNativeTopUp(
+  {
+    open() {
+      return Promise.reject(new Error("page load failed"));
+    },
+    setBounds() {
+      return Promise.resolve();
+    },
+    close() {
+      closedCount++;
+      return Promise.resolve();
+    }
+  },
+  viewport,
+  () => events.push("ready"),
+  () => events.push("failed")
+);
+await settle();
+eq("原生充值：open 失败只通知 failed（调用方据此回退浏览器）", events, ["failed"]);
+sessionReject.dispose();
+eq("原生充值：失败外壳卸载时关闭原生桥", closedCount, 1);
+
+events = [];
+const sessionThrow = startNativeTopUp(
+  {
+    open() {
+      throw new Error("IPC gone");
+    },
+    close() {
+      return Promise.resolve();
+    }
+  },
+  viewport,
+  () => events.push("ready"),
+  () => events.push("failed")
+);
+await settle();
+eq("原生充值：open 同步抛错同样只通知一次 failed", events, ["failed"]);
+sessionThrow.dispose();
+
+events = [];
+let boundsAttempts = 0;
+const sessionBounds = startNativeTopUp(
+  {
+    open() {
+      return Promise.resolve();
+    },
+    setBounds() {
+      boundsAttempts++;
+      return Promise.reject(new Error("bounds failed"));
+    },
+    close() {
+      return Promise.resolve();
+    }
+  },
+  viewport,
+  () => events.push("ready"),
+  () => events.push("failed")
+);
+await settle();
+roCallback();
+await settle();
+roCallback();
+await settle();
+eq("原生充值：同步边界失败只回退一次，后续尺寸变化不再触发", [events, boundsAttempts], [["ready", "failed"], 1]);
+sessionBounds.dispose();
+
+events = [];
+closedCount = 0;
+let finishOpen;
+const sessionPending = startNativeTopUp(
+  {
+    open() {
+      return new Promise((resolve) => {
+        finishOpen = resolve;
+      });
+    },
+    close() {
+      closedCount++;
+      return Promise.resolve();
+    }
+  },
+  viewport,
+  () => events.push("ready"),
+  () => events.push("failed")
+);
+sessionPending.dispose();
+finishOpen();
+await settle();
+eq("原生充值：用户先返回后，迟到的 open 成功不再通知", [events, closedCount], [[], 1]);
+fakeWindow.ResizeObserver = previousResizeObserver;
+
 // ── 主题令牌：DSH 0.2 把一批 --dsw-* 变量改名，旧版仍要用旧名 ────────────────
 // 规则：新名在前、旧名作为二级兜底（var(新, var(旧, ...))），两种宿主都能取到主题色；
 // 兜底值不许再写死深色，否则浅色主题会静默降级成黑底（issue #1）。

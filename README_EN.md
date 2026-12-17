@@ -55,7 +55,7 @@ The command installs this repo as a dependency of the profile (`~/.dsh/profiles/
 - **Per-API-key filtering**: pick "all keys" or a single key in the panel — the same scope as the platform usage page's "API Key" dropdown (all keys by default)
 - All-time totals: tokens summed month by month with cross-month caching; cost comes from the account `total_costs` for "all keys", or is summed month by month for the selected key
 - Local usage proxy (optional): intercepts Anthropic-compatible requests and parses SSE/JSON usage precisely
-- **Low-balance alert**: a popup once the balance drops below your threshold, with one click to the platform top-up page; both the threshold (default ¥5) and the reminder interval (default 6 hours) are editable in the panel, and the whole thing can be switched off
+- **Low-balance alert and top-up entry**: a popup once the balance drops below your threshold. Both the popup's "Top up" and the header's "Top up" prefer DSH's built-in native top-up page: it opens inside the DSH window when running DSH Desktop with a DSH account signed in, provides a back bar, and refreshes the balance on return. In a plain browser, when not signed in to a DSH account, or when the native page fails to open, it automatically falls back to opening the platform top-up page in your browser. Both the threshold (default ¥5) and the reminder interval (default 6 hours) are editable in the panel, and the whole thing can be switched off
 - **Independent sidebar layout**: the sidebar keeps its own item set and order, decoupled from the header; the panel's switches control visibility, and the order is set by long-pressing a row in the sidebar and dragging it
 
 ## Preview
@@ -76,7 +76,7 @@ Long-press a segment and drag it to reorder (live preview while dragging)
 
 ![drag](screenshots/drag-en.png?v=4)
 
-Low-balance alert (one click opens the platform top-up page)
+Low-balance alert (Top up opens the native in-app top-up page)
 
 ![alert](screenshots/alert-en.png)
 
