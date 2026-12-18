@@ -34,8 +34,9 @@ const fakeWindow = {
 };
 const noop = () => null;
 const reactStub = {
-  createElement: noop,
-  Fragment: {},
+  // 返回可检查的元素描述，用来验证原生提醒弹窗的组件选择、文案与按钮接线。
+  createElement: (type, props, ...children) => ({ type, props: props || {}, children }),
+  Fragment: Symbol("Fragment"),
   useState: () => [null, () => {}],
   useRef: () => ({ current: null }),
   useEffect: () => {},
@@ -43,6 +44,9 @@ const reactStub = {
   createContext: () => ({})
 };
 const reactDomStub = { createPortal: noop };
+const modalStub = function DshModal() {};
+const buttonStub = function DshButton() {};
+const primitivesStub = { Modal: modalStub, Button: buttonStub };
 
 new Function("window", "document", "navigator", source)(fakeWindow, { body: null }, {});
 
@@ -51,7 +55,12 @@ if (typeof factory !== "function") {
   process.exit(1);
 }
 
-const mod = factory((id) => (id === "react" ? reactStub : reactDomStub));
+const mod = factory((id) => {
+  if (id === "react") return reactStub;
+  if (id === "react-dom") return reactDomStub;
+  if (id === "@deepseek-ai/dsh-client-ui-primitives/client") return primitivesStub;
+  throw new Error("unexpected client require: " + id);
+});
 const moveInOrder = mod.__moveInOrder;
 
 if (typeof moveInOrder !== "function") {
@@ -361,6 +370,42 @@ finishOpen();
 await settle();
 eq("原生充值：用户先返回后，迟到的 open 成功不再通知", [events, closedCount], [[], 1]);
 fakeWindow.ResizeObserver = previousResizeObserver;
+
+// ── 余额不足提醒：复用 DSH 原生 Modal / Button，不再自绘弹窗 ──────────────────
+const buildAlert = mod.__buildLowBalanceAlert;
+if (typeof buildAlert !== "function") {
+  console.log("[FAIL] client.js 没有导出 __buildLowBalanceAlert（原生弹窗自检钩子丢了）");
+  process.exit(1);
+}
+const calls = [];
+const trKeys = (key) => `t:${key}`;
+const alertEl = buildAlert({
+  tr: trKeys,
+  balance: "12.5",
+  threshold: 5,
+  onTopUp: () => calls.push("topup"),
+  onMuteToday: () => calls.push("mute"),
+  onClose: () => calls.push("close")
+});
+eq("提醒弹窗使用 DSH 原生 Modal", alertEl.type, modalStub);
+eq("原生 Modal：默认打开、标题与关闭无障碍文案走本地化",
+  [alertEl.props.open, alertEl.props.title, alertEl.props.closeLabel],
+  [true, "t:alert.title", "t:alert.closeLabel"]);
+eq("原生 Modal：description 展示当前余额与提醒阈值（字符串金额按数值格式化）",
+  alertEl.props.description, "t:alert.balance ¥12.50　·　t:alert.threshold ¥5.00");
+alertEl.props.onClose();
+eq("原生 Modal：右上角关闭 / 遮罩 / Esc 统一走 onClose", calls, ["close"]);
+calls.length = 0;
+const alertFooter = alertEl.props.footer;
+eq("原生 Modal：footer 是 React Fragment，内含三个 DSH 原生 Button",
+  [alertFooter && alertFooter.type === reactStub.Fragment, alertFooter.children.map((b) => b && b.type === buttonStub)],
+  [true, [true, true, true]]);
+const alertButtons = alertFooter.children;
+eq("原生按钮：两个次级动作用 outline，主操作去充值在最后用 primary",
+  alertButtons.map((b) => [b.props.variant, b.children.join("")]),
+  [["outline", "t:alert.muteToday"], ["outline", "t:alert.close"], ["primary", "t:alert.topup"]]);
+alertButtons.forEach((b) => b.props.onClick());
+eq("原生按钮接线：今天不再提醒 / 知道了 / 去充值 各自触发回调一次", calls, ["mute", "close", "topup"]);
 
 // ── 主题令牌：DSH 0.2 把一批 --dsw-* 变量改名，旧版仍要用旧名 ────────────────
 // 规则：新名在前、旧名作为二级兜底（var(新, var(旧, ...))），两种宿主都能取到主题色；
