@@ -23,7 +23,7 @@ DeepSeek 平台的余额、日/月/累计 Token 总量与费用，支持长按�
 
 ## 安装
 
-标准 DSH bundle 格式（根包即插件，既可从 npm 安装，也可从 GitHub 一条命令安装）。当前版本 `0.4.3`，npm 包名 `dsh-deepseek-monitor-moyuer233`。
+标准 DSH bundle 格式（根包即插件，既可从 npm 安装，也可从 GitHub 一条命令安装）。当前版本 `0.4.4`，npm 包名 `dsh-deepseek-monitor-moyuer233`。
 
 ```bash
 # 从 npm 安装（推荐）
@@ -52,7 +52,7 @@ dsh plugin --profile web add github:moyuer233/dsh-deepseek-monitor
 - **按 API Key 过滤**：面板里可切换「全部 Key」或某一个 Key，口径与平台用量页的「API Key」筛选一致（默认全部 Key）
 - 累计（总）数据：Token 逐月累加并跨月缓存；费用在「全部 Key」时取账户 `total_costs`，选中某个 Key 时按该 Key 逐月累加
 - 本地用量代理（可选）：拦截 Anthropic 兼容请求，精确解析 SSE/JSON 用量并记账
-- **余额不足提醒与充值入口**：余额低于阈值时弹窗；弹窗里的「去充值」与会话头部的「充值」都优先使用 DSH 内置的原生充值页——DSH Desktop 且已登录 DSH 账号时在窗口内打开，顶部可返回、返回后立即刷新余额；普通浏览器、未登录 DSH 账号或原生页打开失败时，自动回退到用浏览器打开平台充值页。阈值（默认 ¥5）与提醒间隔（默认 6 小时）都能在面板里改，也能整个关掉
+- **余额不足提醒与充值入口**：余额低于阈值时弹出与 DSH「当前无可用余额」同款的宿主原生弹窗（复用 DSH 共享的 `Modal` / `Button`，不再自绘卡片）；「知道了」「今天不再提醒」为描边次按钮，「去充值」为主按钮。弹窗里的「去充值」与会话头部的「充值」都优先使用 DSH 内置的原生充值页——DSH Desktop 且已登录 DSH 账号时在窗口内打开，顶部可返回、返回后立即刷新余额；普通浏览器、未登录 DSH 账号或原生页打开失败时，自动回退到用浏览器打开平台充值页。阈值（默认 ¥5）与提醒间隔（默认 6 小时）都能在面板里改，也能整个关掉
 - **余额合并显示**：余额 = 充值余额 + 赠送余额，赠送部分用强调色括注在后面（例：`¥100（¥50赠送）`）
 - **新版本提示与一键更新**：有新版时齿轮右上角亮红点，面板顶部把「版本」直接换成「新版本：vX.X.X」，点「更新」即可安装；更新失败会在单行输入框里给出原因（单击可复制），重启 DSH 生效
 - **侧边栏独立配置**：侧边栏有自己的一套「显示哪些项 + 顺序」，与头部互不影响；面板里的开关控制显示，顺序直接在侧边栏里长按某一行拖动调整
@@ -74,10 +74,6 @@ dsh plugin --profile web add github:moyuer233/dsh-deepseek-monitor
 长按显示块拖动排序（拖动中即时预览）
 
 ![drag](screenshots/drag.png?v=4)
-
-余额不足提醒（点「去充值」在 DSH 内打开原生充值页）
-
-![alert](screenshots/alert.png)
 
 ## 平台 Token（默认零配置）
 
@@ -189,7 +185,7 @@ npm test             # 自测：代理 + 宿主采集 + 宿主路由（全内置
 - **主题变量**：DSH 0.2 把 `--dsw-alias-fill-l2`、`--dsw-alias-accent`、`--dsw-alias-danger`、`--dsw-alias-success`、`--dsw-static-neutral-0` 等一批变量改了名。插件用「新名 → 旧名 → 中性兜底」的链式 `var()`，0.1 与 0.2+ 都能取到主题色；兜底不再写死深色，浅色主题不会退化成黑底。
 - **宿主路由**：`webServer.register` 依次尝试 0.2 的 `{ kind, path, handler }`、`{ path, handler }` 与更早的 `(path, handler)` 三种签名。
 - **账号登录态**：`deepseekAccount` 服务不存在或未登录时自动回落到手填 token，不阻塞面板。
-- **客户端依赖**：bundle 只 `require("react")` / `require("react-dom")`，`dsh.client.inject` 为空，不依赖任何 `@deepseek-ai/dsh-client-*` 子包。
+- **客户端依赖**：bundle `require("react")` / `require("react-dom")`，并从宿主共享基座 `require("@deepseek-ai/dsh-client-ui-primitives/client")` 复用 `Modal` / `Button` 渲染原生余额提醒；`dsh.client.inject` 仍为空，无需额外加载插件。
 
 ## 已知限制
 
@@ -200,10 +196,15 @@ npm test             # 自测：代理 + 宿主采集 + 宿主路由（全内置
 
 ## 更新日志
 
+### 0.4.4
+
+- **余额提醒改用 DSH 原生弹窗**：复用宿主共享的 `Modal` / `Button`，与 DSH「当前无可用余额」提示同样式；标题、说明、遮罩、右上角关闭按钮以及 `Esc` / 焦点行为由宿主提供。「去充值」为主按钮，「今天不再提醒」「知道了」为描边次按钮，余额、阈值与三个动作保持不变
+- 移除旧版自绘弹窗样式；原余额提醒预览图是旧样式，已从 README 撤下，待重拍后补回
+
 ### 0.4.3
 
 - **充值优先走 DSH 内置入口**：会话头部的「充值」与余额不足弹窗的「去充值」在 DSH Desktop 且已登录 DSH 账号时，默认在 DSH 窗口内打开原生充值页（带返回栏，返回后立即刷新余额）；普通浏览器、未登录 DSH 账号或原生页打开失败时，自动回退到原来的浏览器充值入口
-- 本版仅发布到 GitHub，暂未发布到 npm
+- GitHub 与 npm 均已发布
 
 ### 0.4.2
 

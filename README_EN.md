@@ -26,7 +26,7 @@ sub-agents (e.g. Claude Code).
 
 ## Install (DSH plugin)
 
-Standard DSH bundle shape (the repo root is the plugin package — installable from npm, or from GitHub with one command). Current version `0.4.3`, npm package name `dsh-deepseek-monitor-moyuer233`.
+Standard DSH bundle shape (the repo root is the plugin package — installable from npm, or from GitHub with one command). Current version `0.4.4`, npm package name `dsh-deepseek-monitor-moyuer233`.
 
 ```bash
 # Install from npm (recommended)
@@ -55,7 +55,7 @@ The command installs this repo as a dependency of the profile (`~/.dsh/profiles/
 - **Per-API-key filtering**: pick "all keys" or a single key in the panel — the same scope as the platform usage page's "API Key" dropdown (all keys by default)
 - All-time totals: tokens summed month by month with cross-month caching; cost comes from the account `total_costs` for "all keys", or is summed month by month for the selected key
 - Local usage proxy (optional): intercepts Anthropic-compatible requests and parses SSE/JSON usage precisely
-- **Low-balance alert and top-up entry**: a popup once the balance drops below your threshold. Both the popup's "Top up" and the header's "Top up" prefer DSH's built-in native top-up page: it opens inside the DSH window when running DSH Desktop with a DSH account signed in, provides a back bar, and refreshes the balance on return. In a plain browser, when not signed in to a DSH account, or when the native page fails to open, it automatically falls back to opening the platform top-up page in your browser. Both the threshold (default ¥5) and the reminder interval (default 6 hours) are editable in the panel, and the whole thing can be switched off
+- **Low-balance alert and top-up entry**: once the balance drops below your threshold, the plugin shows the host's own dialog — the same native `Modal` / `Button` presentation as DSH's "No balance available" prompt, not a hand-drawn card — with outlined secondary actions ("Got it", "Don't remind me today") and a primary "Top up" action. Both the popup's "Top up" and the header's "Top up" prefer DSH's built-in native top-up page: it opens inside the DSH window when running DSH Desktop with a DSH account signed in, provides a back bar, and refreshes the balance on return. In a plain browser, when not signed in to a DSH account, or when the native page fails to open, it automatically falls back to opening the platform top-up page in your browser. Both the threshold (default ¥5) and the reminder interval (default 6 hours) are editable in the panel, and the whole thing can be switched off
 - **Independent sidebar layout**: the sidebar keeps its own item set and order, decoupled from the header; the panel's switches control visibility, and the order is set by long-pressing a row in the sidebar and dragging it
 
 ## Preview
@@ -75,10 +75,6 @@ Sidebar footer (vertical stack)
 Long-press a segment and drag it to reorder (live preview while dragging)
 
 ![drag](screenshots/drag-en.png?v=4)
-
-Low-balance alert (Top up opens the native in-app top-up page)
-
-![alert](screenshots/alert-en.png)
 
 ## Platform token (zero setup by default)
 
@@ -194,7 +190,7 @@ full input price, `cache_read_input_tokens` at the cache-hit price.
 - **Theme tokens**: DSH 0.2 renamed a batch of `--dsw-*` variables. The plugin chains `var(new, var(old, neutral))`, so both 0.1 and 0.2+ resolve the theme colors; fallbacks are no longer hardcoded dark, so light themes no longer degrade to a black panel.
 - **Host routes**: `webServer.register` is tried as `{ kind, path, handler }` (0.2), `{ path, handler }` and the older `(path, handler)`.
 - **Account session**: when `deepseekAccount` is absent or signed out, the plugin falls back to a manually saved token.
-- **Client deps**: the bundle only requires `react` / `react-dom`; `dsh.client.inject` is empty.
+- **Client deps**: the bundle requires `react` / `react-dom` and reuses `Modal` / `Button` from the host's shared `@deepseek-ai/dsh-client-ui-primitives/client` base for the native low-balance alert; `dsh.client.inject` stays empty, so no extra plugin has to be enabled.
 
 ## Known limitations
 
@@ -205,10 +201,15 @@ full input price, `cache_read_input_tokens` at the cache-hit price.
 
 ## Changelog
 
+### 0.4.4
+
+- **Native DSH dialog for low-balance alerts**: the reminder now reuses the host's shared `Modal` / `Button` and matches DSH's "No balance available" prompt; the title, description, mask, top-right close button, `Esc` handling and focus behavior all come from the host. "Top up" is the primary action, while "Don't remind me today" and "Got it" are outlined secondary actions; the balance, threshold and all three actions are unchanged
+- Removed the old hand-drawn alert styles; the previous low-balance preview screenshots showed the old design and have been withdrawn from the README until they are re-captured
+
 ### 0.4.3
 
 - **Top-up now prefers DSH's built-in entry**: with DSH Desktop and a signed-in DSH account, both the header's "Top up" button and the low-balance popup's "Top up" button open the native top-up page inside the DSH window by default (with a back bar and an immediate balance refresh on return); in a plain browser, when signed out of a DSH account, or when the native page fails to open, they fall back to the original browser top-up entry
-- This release is published on GitHub only; npm has not been updated yet
+- Published on both GitHub and npm
 
 ### 0.4.2
 
